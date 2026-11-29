@@ -386,6 +386,81 @@
 
     .reveal-body[hidden] { display: none; }
 
+    .prediction-wrap {
+      margin: 10px 0;
+    }
+
+    .prediction-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .prediction-input {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      padding: 8px 10px;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 20px;
+      resize: vertical;
+      min-height: 44px;
+    }
+
+    .prediction-input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .reveal-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .reveal-step-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .hint-body {
+      margin-top: 8px;
+      padding: 10px 14px;
+      border-left: 2px solid var(--accent);
+      background: var(--accent-soft);
+      font-size: 14px;
+      line-height: 21px;
+    }
+
+    .hint-body[hidden] { display: none; }
+
+    .hint-badge {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .answer-badge {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--success);
+      margin-bottom: 3px;
+    }
+
     .section-divider {
       width: 100%;
       height: 1px;
@@ -937,6 +1012,10 @@
             keyFormula: "[Optional core invariant or formula highlighted in terracotta]",
             code: "",
             predictionPrompt: "[Prediction question requiring mental simulation before clicking reveal]",
+            hints: [
+              "[Hint 1 (Direction): Point to the exact step, invariant, or variable to trace without revealing the answer.]",
+              "[Hint 2 (Diagnosis): Explain what changes or fails at that boundary and which rule governs it.]"
+            ],
             revealAnswer: "[Direct answer to the prediction + why the underlying mechanism behaves that way.]"
           },
           {
@@ -945,6 +1024,10 @@
             keyFormula: "",
             code: "",
             predictionPrompt: "[What fails or changes when a constraint or input shifts?]",
+            hints: [
+              "[Hint 1 (Direction): Identify the constraint or assumption being stressed.]",
+              "[Hint 2 (Diagnosis): Describe the immediate consequence before naming the final rule.]"
+            ],
             revealAnswer: "[Clear explanation connecting the cause, effect, and practical takeaway.]"
           }
         ],
@@ -992,6 +1075,8 @@
 
       const state = {
         revealedConcepts: new Set(),
+        conceptSteps: {},
+        conceptPredictions: {},
         flippedCards: new Set(),
         quizSelections: [],
         currentQuestion: 0,
@@ -1039,10 +1124,18 @@
         "\\rightarrow": "→", "\\to": "→", "\\leftarrow": "←", "\\leftrightarrow": "↔",
         "\\Rightarrow": "⇒", "\\implies": "⇒", "\\iff": "⇔",
         "\\times": "×", "\\cdot": "·", "\\div": "÷", "\\pm": "±", "\\mp": "∓",
-        "\\approx": "≈", "\\neq": "≠", "\\leq": "≤", "\\geq": "≥", "\\equiv": "≡",
+        "\\approx": "≈", "\\neq": "≠", "\\ne": "≠", "\\leq": "≤", "\\le": "≤",
+        "\\geq": "≥", "\\ge": "≥", "\\equiv": "≡",
         "\\infty": "∞", "\\partial": "∂", "\\nabla": "∇", "\\sum": "∑", "\\prod": "∏",
         "\\int": "∫", "\\in": "∈", "\\notin": "∉", "\\subset": "⊂", "\\cup": "∪",
         "\\cap": "∩", "\\forall": "∀", "\\exists": "∃", "\\degree": "°",
+        "\\quad": "\u2003", "\\qquad": "\u2003\u2003",
+        "\\dots": "…", "\\ldots": "…", "\\cdots": "⋯",
+        "\\mid": " | ", "\\vert": "|", "\\Vert": "‖",
+        "\\propto": "∝", "\\sim": "∼", "\\perp": "⊥", "\\parallel": "∥",
+        "\\angle": "∠", "\\therefore": "∴", "\\because": "∵",
+        "\\log": "log", "\\ln": "ln", "\\sin": "sin", "\\cos": "cos", "\\tan": "tan",
+        "\\lim": "lim", "\\max": "max", "\\min": "min", "\\exp": "exp",
         "\\alpha": "α", "\\beta": "β", "\\gamma": "γ", "\\delta": "δ", "\\epsilon": "ε",
         "\\theta": "θ", "\\lambda": "λ", "\\mu": "μ", "\\pi": "π", "\\rho": "ρ",
         "\\sigma": "σ", "\\tau": "τ", "\\phi": "φ", "\\omega": "ω",
@@ -1063,12 +1156,45 @@
       }
 
       function renderTexExpr(parent, expr) {
-        let s = expr.replace(/\\text\{([^{}]*)\}/g, "$1").replace(/\\mathrm\{([^{}]*)\}/g, "$1");
-        Object.keys(TEX_SYMBOLS).forEach((cmd) => {
-          s = s.split(cmd).join(TEX_SYMBOLS[cmd]);
-        });
+        let s = expr
+          .replace(/\\(?:d|t)frac\{/g, "\\frac{")
+          .replace(/\\(?:left|right)\s*\./g, "")
+          .replace(/\\(?:left|right|Biggl|Biggr|Bigg|biggl|biggr|bigg|Bigl|Bigr|Big|bigl|bigr|big)(?![a-zA-Z])\s*/g, "");
+
+        let prev;
+        do {
+          prev = s;
+          s = s.replace(/\\(?:text|mathrm|mathbf|textbf|mathit|operatorname|mbox)\{([^{}]*)\}/g, "$1");
+        } while (s !== prev);
+
+        s = s.replace(/\\[a-zA-Z]+/g, (cmd) => (
+          Object.prototype.hasOwnProperty.call(TEX_SYMBOLS, cmd) ? TEX_SYMBOLS[cmd] : cmd
+        ));
+
         let i = 0;
         while (i < s.length) {
+          if (s[i] === "\\" && i + 1 < s.length) {
+            const next = s[i + 1];
+            if (next === "\\") {
+              parent.appendChild(document.createElement("br"));
+              i += 2;
+              continue;
+            }
+            if (next === "," || next === ";" || next === ":" || next === " ") {
+              parent.appendChild(document.createTextNode(" "));
+              i += 2;
+              continue;
+            }
+            if (next === "!") {
+              i += 2;
+              continue;
+            }
+            if (next === "%" || next === "$" || next === "{" || next === "}" || next === "&" || next === "_") {
+              parent.appendChild(document.createTextNode(next));
+              i += 2;
+              continue;
+            }
+          }
           if (s.startsWith("\\frac{", i)) {
             const num = readBraced(s, i + 5);
             const den = num ? readBraced(s, num.end) : null;
@@ -1277,28 +1403,93 @@
           promptBox.appendChild(promptSpan);
           card.appendChild(promptBox);
 
-          const btn = createEl("button", "reveal-btn", "Reveal Answer");
+          const predictionWrap = createEl("div", "prediction-wrap");
+          const predictionLabel = createEl("label", "prediction-label", "Your prediction");
+          const predictionId = `prediction-${idx}`;
+          predictionLabel.setAttribute("for", predictionId);
+          const predictionInput = document.createElement("textarea");
+          predictionInput.id = predictionId;
+          predictionInput.className = "prediction-input";
+          predictionInput.rows = 2;
+          predictionInput.placeholder = "Write a quick 1-line prediction before revealing hints...";
+          predictionInput.value = state.conceptPredictions[idx] || "";
+          predictionInput.addEventListener("input", () => {
+            state.conceptPredictions[idx] = predictionInput.value;
+          });
+          predictionWrap.appendChild(predictionLabel);
+          predictionWrap.appendChild(predictionInput);
+          card.appendChild(predictionWrap);
+
+          const hints = Array.isArray(item.hints)
+            ? item.hints.filter((h) => typeof h === "string" && h.trim())
+            : [];
+          const maxStep = hints.length + 1;
+
+          const controls = createEl("div", "reveal-controls");
+          const btn = createEl("button", "reveal-btn", "");
           btn.type = "button";
-          btn.setAttribute("aria-expanded", "false");
+          const stepMeta = createEl("span", "reveal-step-meta", "");
+          controls.appendChild(btn);
+          controls.appendChild(stepMeta);
+
+          const hintBoxes = hints.map((hintText, hIdx) => {
+            const box = createEl("div", "hint-body");
+            box.hidden = true;
+            box.appendChild(createEl("span", "hint-badge", `Hint ${hIdx + 1} of ${hints.length}`));
+            const p = createEl("p", "");
+            appendTexText(p, hintText);
+            box.appendChild(p);
+            return box;
+          });
 
           const revealBox = createEl("div", "reveal-body");
           revealBox.hidden = true;
+          revealBox.appendChild(createEl("span", "answer-badge", "Answer"));
           const revealP = createEl("p", "");
           appendTexText(revealP, item.revealAnswer);
           revealBox.appendChild(revealP);
 
+          function syncStepUI(step) {
+            hintBoxes.forEach((box, hIdx) => {
+              box.hidden = step < hIdx + 1;
+            });
+            revealBox.hidden = step < maxStep;
+            btn.setAttribute("aria-expanded", String(step > 0));
+
+            if (step < hints.length) {
+              btn.textContent = `Show Hint ${step + 1}`;
+            } else if (step < maxStep) {
+              btn.textContent = "Reveal Answer";
+            } else {
+              btn.textContent = hints.length > 0 ? "Hide Hints & Answer" : "Hide Answer";
+            }
+
+            if (hints.length === 0) {
+              stepMeta.textContent = "";
+            } else if (step === 0) {
+              stepMeta.textContent = `${hints.length} progressive hints before answer`;
+            } else if (step < maxStep) {
+              stepMeta.textContent = `Hint ${step} of ${hints.length} shown`;
+            } else {
+              stepMeta.textContent = "Answer revealed";
+            }
+          }
+
+          syncStepUI(state.conceptSteps[idx] || 0);
+
           btn.addEventListener("click", () => {
-            const willShow = revealBox.hidden;
-            revealBox.hidden = !willShow;
-            btn.setAttribute("aria-expanded", String(willShow));
-            btn.textContent = willShow ? "Hide Answer" : "Reveal Answer";
-            if (willShow) {
+            const currentStep = state.conceptSteps[idx] || 0;
+            const nextStep = currentStep >= maxStep ? 0 : currentStep + 1;
+            state.conceptSteps[idx] = nextStep;
+            syncStepUI(nextStep);
+            if (nextStep === maxStep) {
               state.revealedConcepts.add(idx);
               updateProgress();
             }
           });
 
-          card.appendChild(btn);
+          card.appendChild(controls);
+          hintBoxes.forEach((box) => card.appendChild(box));
           card.appendChild(revealBox);
           els.conceptsList.appendChild(card);
         });
@@ -1474,6 +1665,8 @@
 
       function resetSession() {
         state.revealedConcepts.clear();
+        state.conceptSteps = {};
+        state.conceptPredictions = {};
         state.flippedCards.clear();
         state.quizSelections = new Array(STUDY_DATA.quiz.length).fill(null);
         state.currentQuestion = 0;
