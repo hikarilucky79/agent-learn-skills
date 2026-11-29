@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-11-29
+
+### Added
+- Progressive hints (`Show Hint 1` → `Show Hint 2` → `Reveal Answer`) and `"Your prediction"` input field inside `STUDY_PAGE_TEMPLATE.html` Concept Cards (fully backwards-compatible when `hints` is omitted, and cleared cleanly by **Reset Session**).
+- Template byte-parity (`skills/lesson/assets/STUDY_PAGE_TEMPLATE.html`), JS syntax (`node --check`), and offline TeX regression tests in `tests/test_study_page_template.py`.
+
+### Fixed
+- Offline LaTeX renderer (`renderTexExpr`) in `STUDY_PAGE_TEMPLATE.html` now supports `\quad`, `\qquad`, `\left`/`\right`, sizing modifiers, `\dfrac`/`\tfrac`, and escaped characters (`\%`, `\_`, `\,`, etc.), and replaces symbol commands by exact word token to prevent prefix collisions (e.g., `\in` vs. `\infty`/`\int`).
+
+## [1.1.0] - 2026-11-28
+
 ### Added
 - Shared offline interactive study page template (`templates/STUDY_PAGE_TEMPLATE.html`) with inline CSS/Vanilla JS (Active-Reveal Concept Cards, 4–8 Flip Flashcards, Diagnostic Quiz hidden until **Check Answers**, Light/Dark toggle, progress bar, and Reset button).
 - Automatic `.html` study page generation integrated across all 9 catalog skills (`skills/*/SKILL.md`) and `templates/SKILL_TEMPLATE.md`, with portable inline instructions for isolated installs and automated validation (`tests/test_study_page_template.py`).
