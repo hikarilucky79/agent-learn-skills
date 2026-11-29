@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.1.1] - 2026-11-29
+## [1.2.1] - 2026-11-29
 
 ### Added
 - Progressive hints (`Show Hint 1` → `Show Hint 2` → `Reveal Answer`) and `"Your prediction"` input field inside `STUDY_PAGE_TEMPLATE.html` Concept Cards (fully backwards-compatible when `hints` is omitted, and cleared cleanly by **Reset Session**).
@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Offline LaTeX renderer (`renderTexExpr`) in `STUDY_PAGE_TEMPLATE.html` now supports `\quad`, `\qquad`, `\left`/`\right`, sizing modifiers, `\dfrac`/`\tfrac`, and escaped characters (`\%`, `\_`, `\,`, etc.), and replaces symbol commands by exact word token to prevent prefix collisions (e.g., `\in` vs. `\infty`/`\int`).
+
+## [1.2.0] - 2026-11-28
+
+### Added
+- **npm (`npx agent-learn-skills`) & PyPI (`pip install agent-learn-skills`) distribution:** zero-dependency Node.js CLI (`bin/cli.mjs` + `package.json`) and PEP 621 `hatchling` package (`pyproject.toml` + `src/agent_learn_skills/`).
+- **1-Line Remote Installers:** `scripts/remote-install.sh` and `scripts/remote-install.ps1` with archive fallback, plus `publish-pypi.yml` Trusted Publisher workflow.
 
 ## [1.1.0] - 2026-11-28
 
